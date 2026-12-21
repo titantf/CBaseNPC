@@ -158,7 +158,13 @@ bool CBaseEntity::Init(SourceMod::IGameConfig* config, char* error, size_t maxle
 	}
 
 	uint8_t* addr = nullptr;
-	if (config->GetMemSig("CBaseEntity::PhysicsMarkEntitiesAsTouching", (void**)&addr) && addr)
+	// TF2 build 11345174 (16 Dec 2026): PIC server_srv.so, see CNavMesh::Init. Use the symbol when the gamedata has it.
+	void* symTouchTrace = nullptr;
+	if (config->GetMemSig("g_TouchTrace", &symTouchTrace) && symTouchTrace)
+	{
+		g_pTouchTrace = reinterpret_cast<trace_t*>(symTouchTrace);
+	}
+	else if (config->GetMemSig("CBaseEntity::PhysicsMarkEntitiesAsTouching", (void**)&addr) && addr)
 	{
 		int offset;
 		if (!config->GetOffset("g_TouchTrace", &offset) || !offset)

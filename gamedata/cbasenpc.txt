@@ -167,6 +167,23 @@
 		}
 		"Signatures"
 		{
+			// TF2 build 11345174 (16 Dec 2026): the 32-bit server_srv.so is PIC, so the TheNavMesh, TheNavAreas and
+			// g_TouchTrace code offsets no longer point at an address. Linux finds these globals by symbol instead.
+			"TheNavMesh"
+			{
+				"library"		"server"
+				"linux"			"@TheNavMesh"
+			}
+			"TheNavAreas"
+			{
+				"library"		"server"
+				"linux"			"@TheNavAreas"
+			}
+			"g_TouchTrace"
+			{
+				"library"		"server"
+				"linux"			"@_ZL12g_TouchTrace"
+			}
 			"CFrameSnapshotManager::AddExplicitDelete"
 			{
 				"library"   "engine"

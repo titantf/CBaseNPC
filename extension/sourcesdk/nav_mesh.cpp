@@ -29,7 +29,17 @@ DETOUR_DECL_MEMBER0(CNavMesh_Load, NavErrorType)
 bool CNavMesh::Init(SourceMod::IGameConfig* config, char* error, size_t maxlength)
 {
 	uint8_t* addr = nullptr;
-	if (config->GetMemSig("CNavMesh::Load", (void**)&addr) && addr)
+	// TF2 build 11345174 (16 Dec 2026): the 32-bit server_srv.so reaches its globals through the GOT, so
+	// CNavMesh::Load holds no absolute address of them any more. Use the symbols when the gamedata has them.
+	void* symNavMesh = nullptr;
+	void* symNavAreas = nullptr;
+	if (config->GetMemSig("TheNavMesh", &symNavMesh) && symNavMesh
+		&& config->GetMemSig("TheNavAreas", &symNavAreas) && symNavAreas)
+	{
+		TheNavMesh = *reinterpret_cast<CNavMesh**>(symNavMesh);
+		pTheNavAreas = reinterpret_cast<NavAreaVector*>(symNavAreas);
+	}
+	else if (config->GetMemSig("CNavMesh::Load", (void**)&addr) && addr)
 	{
 		int offset;
 		if (!config->GetOffset("TheNavMesh", &offset) || !offset)
