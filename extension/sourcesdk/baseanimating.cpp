@@ -1,4 +1,5 @@
 #include "sourcesdk/baseanimating.h"
+#include <cstring>
 #include <smsdk_ext.h>
 #include <sh_memory.h>
 #include <IGameHelpers.h>
@@ -25,6 +26,65 @@ DEFINEVAR(CBaseAnimating, m_pStudioHdr);
 DEFINEVAR(CBaseAnimating, m_OnIgnite);
 DEFINEVAR(CBaseAnimating, m_nSequence);
 DEFINEVAR(CBaseAnimating, m_flModelScale);
+
+// GetAnimationEvent skips every event number from 5000 (EVENT_CLIENT) up. Raise
+// that to 9999, so that custom NPCs get their own events. Only a real compare
+// with the old limit is changed: writing at a fixed offset once hit the step and
+// the end check of the loop, and froze the server (titantf/titan#1289).
+static void RaiseAnimationEventLimit(SourceMod::IGameConfig* config)
+{
+	constexpr uint32_t oldLimit = 4999;
+	constexpr uint32_t newLimit = 9999;
+
+	auto patch = [&](uint8_t* limit) -> bool
+	{
+		uint32_t current;
+		memcpy(&current, limit, sizeof(current));
+		if (current != oldLimit)
+		{
+			return false;
+		}
+		SourceHook::SetMemAccess(limit, sizeof(uint32_t), SH_MEM_READ | SH_MEM_WRITE | SH_MEM_EXEC);
+		memcpy(limit, &newLimit, sizeof(newLimit));
+		return true;
+	};
+
+	int patched = 0;
+#if defined(__linux__)
+	// The compiler may split the loop, and then the limit is there more than once.
+	// 435 bytes long in TF2 build 11345174, with the limit at 223 and 388:
+	// cmp dword ptr [reg+disp8], 4999
+	constexpr size_t searchSize = 435;
+	void* start = nullptr;
+	if (config->GetMemSig("__GetAnimationEvent__", &start) && start)
+	{
+		uint8_t* code = reinterpret_cast<uint8_t*>(start);
+		for (size_t i = 0; i + 7 <= searchSize; i++)
+		{
+			if (code[i] == 0x81 && (code[i + 1] & 0xF8) == 0x78 && patch(code + i + 3))
+			{
+				patched++;
+				i += 6;
+			}
+		}
+	}
+#else
+	void* limit = nullptr;
+	if (config->GetAddress("GetAnimationEvent", &limit) && limit && patch(reinterpret_cast<uint8_t*>(limit)))
+	{
+		patched++;
+	}
+#endif
+
+	if (patched)
+	{
+		smutils->LogMessage(myself, "Animation event limit raised in %d places", patched);
+	}
+	else
+	{
+		smutils->LogError(myself, "Animation event limit not found in GetAnimationEvent, left as it is");
+	}
+}
 
 bool CBaseAnimating::Init(SourceMod::IGameConfig* config, char* error, size_t maxlength)
 {
@@ -66,16 +126,7 @@ bool CBaseAnimating::Init(SourceMod::IGameConfig* config, char* error, size_t ma
 	VAR_OFFSET_SET(m_pStudioHdr, VAR_OFFSET(m_OnIgnite) + sizeof(COutputEvent));
 	END_VAR;
 
-	void* aVal = nullptr;
-	if (!config->GetAddress("GetAnimationEvent", &aVal))
-	{
-		snprintf(error, maxlength, "Failed to retrieve GetAnimationEvent address!");
-		return false;
-	}
-
-	uint8_t* aGetAnimationEvent = reinterpret_cast<uint8_t*>(aVal);
-	SourceHook::SetMemAccess(aGetAnimationEvent, sizeof(uint32_t), SH_MEM_READ | SH_MEM_WRITE | SH_MEM_EXEC);
-	*(uint32_t*)(aGetAnimationEvent) = 9999;
+	RaiseAnimationEventLimit(config);
 
 	return true;
 }
