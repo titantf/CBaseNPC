@@ -546,6 +546,21 @@ void PluginFactoryEntityRecord_t::Hook(bool bHookDestructor)
 	}
 }
 
+// The bot outlives this record: take the intention that the record owns out of the bot's component list.
+void PluginFactoryEntityRecord_t::DetachIntention()
+{
+	if (!m_pIntentionInterface)
+	{
+		return;
+	}
+
+	INextBot* bot = m_pNextBot ? m_pNextBot : pEntity->MyNextBotPointer();
+	if (bot)
+	{
+		bot->UnregisterComponent(m_pIntentionInterface);
+	}
+}
+
 PluginFactoryEntityRecord_t::~PluginFactoryEntityRecord_t()
 {
 	if (m_pIntentionInterface)
@@ -780,6 +795,7 @@ void CPluginEntityFactory::Uninstall()
 	}
 
 	RemoveAllEntities();
+	ReleaseMarkedEntities();
 
 	SetBaseFactory(nullptr);
 
@@ -799,6 +815,32 @@ void CPluginEntityFactory::RemoveAllEntities()
 	{
 		CBaseEntity* pEntity = reinterpret_cast< CBaseEntity* >( entities[i] );
 		servertools->RemoveEntityImmediate( pEntity );
+	}
+}
+
+// RemoveEntityImmediate does nothing for an entity that is already marked for deletion (EFL_KILLME). Such an
+// entity stays in the delete list and is destructed later, when this factory may be freed. Drop its record now:
+// the destructor then finds no factory for it.
+void CPluginEntityFactory::ReleaseMarkedEntities()
+{
+	CUtlVector< CBaseEntity* > entities;
+	GetEntities( entities );
+
+	for (int i = 0; i < entities.Count(); i++)
+	{
+		CBaseEntity* pEntity = entities[i];
+		PluginFactoryEntityRecord_t* pRecord = g_pPluginEntityFactories->FindRecord( pEntity );
+		if (pRecord)
+		{
+			pRecord->DetachIntention();
+		}
+
+		OnDestroy( pEntity );
+	}
+
+	if (entities.Count() > 0)
+	{
+		g_pSM->LogMessage(myself, "Released %d %s entities that were waiting for deletion", entities.Count(), m_iClassname.c_str());
 	}
 }
 

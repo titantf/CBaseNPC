@@ -38,6 +38,7 @@ public:
 	CBaseNPCIntention* m_pIntentionInterface = nullptr;
 
 	void Hook(bool bHookDestructor = true);
+	void DetachIntention();
 
 	PluginFactoryEntityRecord_t( CBaseEntity* pEnt ) : pEntity(pEnt) { }
 	~PluginFactoryEntityRecord_t();
@@ -244,6 +245,9 @@ public:
 	void GetEntities( CUtlVector< CBaseEntity* > &vector );
 
 	void RemoveAllEntities();
+
+	// Drops the records of entities that RemoveAllEntities skipped because they are already marked for deletion.
+	void ReleaseMarkedEntities();
 
 private:
 	// Datamap
