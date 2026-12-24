@@ -29,6 +29,7 @@ class CNavMesh
 {
 public:
 	static bool Init(SourceMod::IGameConfig* config, char* error, size_t maxlength);
+	static void OnCoreMapStart();
 	static void OnCoreMapEnd();
 	static void SDK_OnUnload();
 

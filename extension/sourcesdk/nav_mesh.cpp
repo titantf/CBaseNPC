@@ -98,8 +98,23 @@ bool CNavMesh::Init(SourceMod::IGameConfig* config, char* error, size_t maxlengt
 	return true;
 }
 
+// The game loads the mesh in ServerActivate, just before this. The areas are normally copied by the CNavMesh::Load
+// detour. When that detour does not run (seen on servers that also run the sigsegv extension), copy them here.
+void CNavMesh::OnCoreMapStart()
+{
+	if (ToolsNavMesh->IsLoaded())
+		return;
+
+	int count = pTheNavAreas->Count();
+	g_pSM->LogMessage(myself, "NavMesh: the load detour copied no areas, the game has %d.", count);
+	if (count > 0)
+		ToolsNavMesh->Load();
+}
+
+// The game frees its areas when it loads the next map's mesh, so keep no pointers to them past this map.
 void CNavMesh::OnCoreMapEnd()
 {
+	ToolsNavMesh->Clear();
 }
 
 void CNavMesh::SDK_OnUnload()

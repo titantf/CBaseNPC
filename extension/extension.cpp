@@ -164,6 +164,7 @@ bool CBaseNPCExt::RegisterConCommandBase(ConCommandBase* var) {
 }
 
 void CBaseNPCExt::OnCoreMapStart(edict_t* edictlist, int edictCount, int clientMax) {
+	CNavMesh::OnCoreMapStart();
 }
 
 void CBaseNPCExt::OnCoreMapEnd() {
